@@ -37,6 +37,26 @@ function Expect-Failure([string]$Name,[string]$Reason,[scriptblock]$Work) {
     throw "test_missing_failure_$Name"
 }
 
+# Exercise the actual child readback script with empty registry views after uninstall.
+$readback = Join-Path $out 'registry-readback'
+[void][IO.Directory]::CreateDirectory($readback)
+Copy-Item -LiteralPath (Join-Path $root 'scripts\Read-OlsLocalRegistry.ps1') -Destination $readback
+@'
+$OlsAddinKey = 'Fixture\Addin'
+$OlsSetupKey = 'Fixture\Setup'
+$OlsInclusionKey = 'Fixture\Inclusion'
+function Get-OlsRegValue {}
+function Get-OlsHostRegValue {}
+function Test-OlsKey { return $false }
+'@ | Set-Content -LiteralPath (Join-Path $readback 'OlsLocalEnvironment.ps1') -Encoding UTF8
+$emptyRegistration = & (Join-Path $readback 'Read-OlsLocalRegistry.ps1') -Id ([guid]::NewGuid().ToString('B')) | ConvertFrom-Json
+$emptyValues = @('Manifest','Behavior','Mode','Id','Url','PublicKey' | Where-Object {
+    $property = $emptyRegistration.PSObject.Properties[$_]
+    $property -and $null -eq $property.Value
+})
+Confirm-Check registry_uninstall_null_readback ($emptyValues.Count -eq 6 -and
+    $emptyRegistration.AddinExists -eq $false -and $emptyRegistration.InclusionExists -eq $false)
+
 $payload = Join-Path $out 'payload'
 $manifest = Expand-OlsVerifiedPackage $zip $ExpectedSha256 $payload
 Confirm-Check package_21 (@(Get-ChildItem -LiteralPath $payload -File -Recurse).Count -eq 21)

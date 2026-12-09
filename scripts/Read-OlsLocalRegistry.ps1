@@ -9,6 +9,8 @@ $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 function Get-View([string]$Key,[string]$Name,[switch]$Dword) {
     $userView = Get-OlsRegValue Users "$sid\$Key" $Name
     if ($userView -cne (Get-OlsHostRegValue $sid $Key $Name -Dword:$Dword)) { throw 'registry_views_differ' }
+    # Emit an explicit null so Windows PowerShell 5.1 serializes a missing value as JSON null.
+    if ($null -eq $userView) { return $null }
     return $userView
 }
 $inclusion = "$OlsInclusionKey\$Id"
