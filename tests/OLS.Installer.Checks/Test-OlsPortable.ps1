@@ -91,6 +91,8 @@ try {
     try {
         $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($created.RawData)
         $certificate.PrivateKey = $key
+        # Exercise the same wrapper shape returned by the certificate provider.
+        $certificate | Add-Member NoteProperty SyntheticProviderMetadata $true
     } finally { $created.Dispose() }
     try {
         $signature = Set-OlsLocalManifestSignatures $payload $manifest.Version $certificate

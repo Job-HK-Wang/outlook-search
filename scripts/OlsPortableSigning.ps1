@@ -230,7 +230,8 @@ function Set-OlsLocalManifestSignatures([string]$Directory,[string]$Version,$Cer
     $key = $Certificate.PrivateKey
     try {
         Assert-OlsCapiKey $key
-        $signer = $api.Signer.Invoke([object[]]@($key,$Certificate,$true))
+        # Certificates returned by the PowerShell provider carry ETS metadata.
+        $signer = $api.Signer.Invoke([object[]]@($key.PSObject.BaseObject,$Certificate.PSObject.BaseObject,$true))
         $pair = Get-OlsUnsignedManifests $Directory $Version
         $app = Join-Path $Directory 'OLS.AddIn.dll.manifest'
         $deployment = Join-Path $Directory 'OLS.AddIn.vsto'
