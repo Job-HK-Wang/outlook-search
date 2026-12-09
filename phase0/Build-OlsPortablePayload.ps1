@@ -23,16 +23,33 @@ if (Compare-Object (Get-OlsPilotSourcePins $root) @($probe.PilotSourceFiles) -Pr
 }
 $target = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $target) { throw 'output_already_exists' }
+function Get-BuildInput([string]$Path,[long]$MaxBytes = 16MB) {
+    # Frozen build inputs may be backed by a cloud placeholder in a local source tree.
+    $item = Get-Item -LiteralPath $Path -Force
+    if ($item.PSIsContainer -or $item.LinkType -or $item.Length -le 0 -or $item.Length -gt $MaxBytes) {
+        throw 'build_input_invalid'
+    }
+    return $item
+}
+
+function Copy-BuildInput([string]$Source,[string]$Destination) {
+    $input = [IO.File]::OpenRead((Get-BuildInput $Source).FullName)
+    try {
+        $file = [IO.File]::Open($Destination,[IO.FileMode]::CreateNew)
+        try { $input.CopyTo($file) } finally { $file.Dispose() }
+    } finally { $input.Dispose() }
+}
+
 $payload = Join-Path $target 'payload'
 [void][IO.Directory]::CreateDirectory((Join-Path $payload 'Worker'))
 foreach ($name in $OlsLibraries) {
-    Copy-Item -LiteralPath (Assert-OlsRegularFile (Join-Path $stage $name)).FullName -Destination $payload
+    Copy-BuildInput (Join-Path $stage $name) (Join-Path $payload $name)
 }
 foreach ($name in $OlsWorkerNames) {
-    $from = (Assert-OlsRegularFile (Join-Path $stage "Worker/$name")).FullName
+    $from = (Get-BuildInput (Join-Path $stage "Worker/$name")).FullName
     $pin = @($probe.WorkerFiles | Where-Object Name -CEQ $name)
     if ($pin.Count -ne 1 -or (Get-OlsSha256 $from) -cne $pin[0].Sha256) { throw 'worker_pin_mismatch' }
-    Copy-Item -LiteralPath $from -Destination (Join-Path $payload 'Worker')
+    Copy-BuildInput $from (Join-Path $payload "Worker/$name")
 }
 foreach ($vendor in $OlsLibraries | Where-Object { $_.StartsWith('Microsoft.') }) {
     $file = Join-Path $payload $vendor
@@ -48,7 +65,7 @@ foreach ($vendor in $OlsLibraries | Where-Object { $_.StartsWith('Microsoft.') }
     if ($sig.Status -in 'HashMismatch','NotTrusted') { throw 'vsto_vendor_signature_invalid' }
 }
 foreach ($name in 'OLS.AddIn.dll.manifest','OLS.AddIn.vsto') {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "portable-templates/$name") -Destination $payload
+    Copy-BuildInput (Join-Path $PSScriptRoot "portable-templates/$name") (Join-Path $payload $name)
 }
 $pair = Get-OlsUnsignedManifests $payload $Version
 $app = Join-Path $payload 'OLS.AddIn.dll.manifest'
@@ -70,12 +87,7 @@ $licenses = @(
 )
 $notices = foreach ($entry in $licenses) {
     $entry[0]
-    $textFile = Get-Item -LiteralPath $entry[1] -Force
-    # Build source trees may be hydrated from cloud storage. Reject links and unexpected file types.
-    if ($textFile.PSIsContainer -or $textFile.LinkType -or $textFile.Length -le 0 -or $textFile.Length -gt 128KB) {
-        throw 'license_source_invalid'
-    }
-    [IO.File]::ReadAllText($textFile.FullName)
+    [IO.File]::ReadAllText((Get-BuildInput $entry[1] 128KB).FullName)
     ''
 }
 $notices += 'Microsoft VSTO Utilities are provided unmodified under the Microsoft Visual Studio redistribution terms.'
