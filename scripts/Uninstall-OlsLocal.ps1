@@ -12,6 +12,7 @@ $lock = $null
 try {
     Assert-OlsPowerShell
     $paths = Get-OlsLocalPaths
+    Assert-OlsNativeRegistration
     Assert-OlsNoMsi
     Assert-OlsIdle $paths
     if (!$PSCmdlet.ShouldProcess('OLS for your Windows user','Remove only the local script installation and its scoped VSTO trust')) { exit 0 }

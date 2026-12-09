@@ -246,7 +246,7 @@ function Repair-OlsInterruptedTransaction($Paths,[switch]$Synthetic) {
         if ($journal.Previous.Id -cne $journal.Target.Id) { throw 'local_state_invalid' }
     }
     $dirs = Get-OlsTransactionPaths $Paths $journal.Target.Id
-    if (!$Synthetic) { Assert-OlsIdle $Paths; Assert-OlsNoMsi }
+    if (!$Synthetic) { Assert-OlsIdle $Paths; Assert-OlsNativeRegistration; Assert-OlsNoMsi }
     if ($journal.Phase -ceq 'applying') {
         Assert-OlsRecoveryRegistration $Paths $journal
         $restoreBackup = [IO.Directory]::Exists($dirs.Backup)
@@ -281,7 +281,7 @@ function Invoke-OlsLocalTransaction($Paths,$Previous,$Target,[ValidateSet('insta
             throw 'payload_hash_mismatch'
         }
     }
-    if (!$Synthetic) { Assert-OlsIdle $Paths; Assert-OlsNoMsi }
+    if (!$Synthetic) { Assert-OlsIdle $Paths; Assert-OlsNativeRegistration; Assert-OlsNoMsi }
     $journal = [ordered]@{
         Schema=1;Phase='applying';Operation=$Operation;Target=$Target;Previous=$Previous
         HadProgramDirectory=[IO.Directory]::Exists($Paths.Install)

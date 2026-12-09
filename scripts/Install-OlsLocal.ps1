@@ -32,6 +32,7 @@ try {
     }
     $null = Get-OlsCmiApi
     $paths = Get-OlsLocalPaths
+    Assert-OlsNativeRegistration
     Assert-OlsNoMsi
     Assert-OlsIdle $paths
     if ($Preflight) {

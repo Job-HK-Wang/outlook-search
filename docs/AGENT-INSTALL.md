@@ -18,7 +18,7 @@ An existing MSI installation owns the same program directory. In that case, use 
 
 ## Repair, remove or switch installers
 
-Use the same verified ZIP and add `-Repair` to replace and re-sign the program files. The installer reads back the Outlook registration and scoped VSTO trust in a separate 64-bit PowerShell process. It restores the prior program and registry values if the change fails.
+Use the same verified ZIP and add `-Repair` to replace and re-sign the program files. The installer reads back the Outlook registration and scoped VSTO trust in a separate 64-bit PowerShell process, using the local Windows registry provider to catch projected views. If preflight reports `registry_views_differ`, use a PowerShell window opened from your normal Windows desktop. It restores the prior program and registry values if the change fails.
 
 The installer manages these current-user keys and the program directory at `%LOCALAPPDATA%\Programs\OutlookLocalSearch`.
 

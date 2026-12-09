@@ -53,6 +53,38 @@ function Test-OlsKey($Hive,[string]$Key,$View=[Microsoft.Win32.RegistryView]::Re
     return $true
 }
 
+function Get-OlsHostRegValue([string]$Sid,[string]$Key,[string]$Name,[switch]$Dword) {
+    # Use the local Windows registry provider to detect a projected application hive.
+    $method = if ($Dword) { 'GetDWORDValue' } else { 'GetStringValue' }
+    try {
+        $response = Invoke-CimMethod -Namespace root/default -ClassName StdRegProv -MethodName $method -Arguments @{
+            hDefKey=[uint32]2147483651; sSubKeyName="$Sid\$Key"; sValueName=$Name
+        } -OperationTimeoutSec 5 -ErrorAction Stop
+    } catch { throw 'native_registry_unavailable' }
+    if ($response.ReturnValue -eq 2) { return }
+    if ($response.ReturnValue -ne 0) { throw 'native_registry_unavailable' }
+    if ($Dword) { return $response.uValue }
+    return $response.sValue
+}
+
+function Assert-OlsNativeRegistration {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    try { $sid = $identity.User.Value } finally { $identity.Dispose() }
+    $checks = @(
+        @{Key=$OlsAddinKey;Name='Manifest'},
+        @{Key=$OlsSetupKey;Name='InstallerFamily'},
+        @{Key=$OlsSetupKey;Name='InstallMode'},
+        @{Key=$OlsSetupKey;Name='LocalScriptInstallId'}
+    )
+    foreach ($check in $checks) {
+        $current = Get-OlsRegValue CurrentUser $check.Key $check.Name
+        if ($current -cne (Get-OlsRegValue Users "$sid\$($check.Key)" $check.Name) -or
+            $current -cne (Get-OlsHostRegValue $sid $check.Key $check.Name)) {
+            throw 'registry_views_differ'
+        }
+    }
+}
+
 function Assert-OlsNoMsi {
     foreach ($view in 'Registry64','Registry32') {
         if (Test-OlsKey LocalMachine $OlsAddinKey $view) { throw 'machine_registration_present' }
