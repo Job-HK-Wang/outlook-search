@@ -160,7 +160,8 @@ function Get-OlsLocalCertificate([string]$OwnedThumbprint) {
         if ($prior -and $prior.Subject -ceq $OlsLocalSigner -and $prior.NotBefore -le [DateTime]::Now -and
             $prior.NotAfter -gt [DateTime]::Now.AddDays(14) -and $prior.HasPrivateKey -and
             @($prior.EnhancedKeyUsageList | Where-Object ObjectId -EQ '1.3.6.1.5.5.7.3.3').Count -eq 1) {
-            $key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($prior)
+            # The framework extension API can wrap a legacy CSP key in an RSACng object.
+            $key = $prior.PrivateKey
             try {
                 Assert-OlsCapiKey $key
                 return [pscustomobject]@{Certificate=$prior;Created=$false}
@@ -223,12 +224,10 @@ function Test-OlsSignedManifest($Api,$Document,$Certificate) {
     } catch { throw 'vsto_signature_invalid' }
 }
 
-function Set-OlsLocalManifestSignatures([string]$Directory,[string]$Version,$Certificate,
-    [Security.Cryptography.RSACryptoServiceProvider]$FixtureKey) {
+function Set-OlsLocalManifestSignatures([string]$Directory,[string]$Version,$Certificate) {
     $api = Get-OlsCmiApi
-    $key = if ($FixtureKey) { $FixtureKey } else {
-        [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($Certificate)
-    }
+    # SignedCmiManifest2 requires the original CSP key, not the extension API's CNG facade.
+    $key = $Certificate.PrivateKey
     try {
         Assert-OlsCapiKey $key
         $signer = $api.Signer.Invoke([object[]]@($key,$Certificate,$true))
@@ -246,5 +245,5 @@ function Set-OlsLocalManifestSignatures([string]$Directory,[string]$Version,$Cer
         $deploymentChain = Test-OlsSignedManifest $api (Read-OlsManifest $deployment) $Certificate
         [pscustomobject]@{AppChain=$appChain;DeploymentChain=$deploymentChain;PublicKey=(ConvertTo-OlsRsaKeyXml $Certificate)}
     }
-    finally { if ($key -and !$FixtureKey) { $key.Dispose() } }
+    finally { if ($key) { $key.Dispose() } }
 }

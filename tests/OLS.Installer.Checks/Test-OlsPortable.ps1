@@ -87,9 +87,13 @@ try {
     $eku = [Security.Cryptography.OidCollection]::new()
     [void]$eku.Add([Security.Cryptography.Oid]::new('1.3.6.1.5.5.7.3.3'))
     $request.CertificateExtensions.Add([Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension]::new($eku,$true))
-    $certificate = $request.CreateSelfSigned([DateTimeOffset]::Now.AddDays(-1),[DateTimeOffset]::Now.AddDays(2))
+    $created = $request.CreateSelfSigned([DateTimeOffset]::Now.AddDays(-1),[DateTimeOffset]::Now.AddDays(2))
     try {
-        $signature = Set-OlsLocalManifestSignatures $payload $manifest.Version $certificate -FixtureKey $key
+        $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new($created.RawData)
+        $certificate.PrivateKey = $key
+    } finally { $created.Dispose() }
+    try {
+        $signature = Set-OlsLocalManifestSignatures $payload $manifest.Version $certificate
         Confirm-Check sha256_dual_manifest ($signature.AppChain -ceq 'local_self_signed' -and $signature.DeploymentChain -ceq 'local_self_signed')
         $application = Join-Path $payload 'OLS.AddIn.dll.manifest'
         $deployment = Join-Path $payload 'OLS.AddIn.vsto'
