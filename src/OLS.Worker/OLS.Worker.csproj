@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>../OLS.AddIn/UI/OLS.ico</ApplicationIcon>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OlsNativeSqlCipherPath Condition="'$(OlsNativeSqlCipherPath)' == ''">../../.build/sqlcipher/bin/ols_sqlcipher_x64.dll</OlsNativeSqlCipherPath>
+    <OlsNativeSqlCipherSha256 Condition="'$(OlsNativeSqlCipherSha256)' == ''">1100CE065015A1CCBD53FE2B7FD24DE4041F5D8CA1A7C400D011C1483E513031</OlsNativeSqlCipherSha256>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OLS.Protocol/OLS.Protocol.csproj" />
+    <ProjectReference Include="../OLS.Storage/OLS.Storage.csproj" />
+    <None Include="$(OlsNativeSqlCipherPath)" Link="ols_sqlcipher_x64.dll" CopyToOutputDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="OlsNativeSha256" Value="$(OlsNativeSqlCipherSha256)" />
+  </ItemGroup>
+</Project>

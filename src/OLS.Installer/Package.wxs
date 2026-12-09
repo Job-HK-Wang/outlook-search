@@ -1,0 +1,50 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <?ifndef ExternalPrerequisites ?>
+  <?define ExternalPrerequisites = no ?>
+  <?endif ?>
+  <?if $(var.ExternalPrerequisites) = yes ?>
+  <?define PackageDisplayName = "OLS 本機搜尋" ?>
+  <?else ?>
+  <?define PackageDisplayName = "OLS 本機搜尋 (Pilot)" ?>
+  <?endif ?>
+  <Package Name="$(var.PackageDisplayName)" Manufacturer="OLS Project" Version="$(var.Version)"
+           UpgradeCode="49CD2721-716E-4BBB-99C2-F473EF73D3ED"
+           Scope="perUser" InstallerVersion="500" Compressed="yes" Codepage="950" Language="1028">
+    <MediaTemplate EmbedCab="yes" />
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer OLS version is already installed." />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="OutlookLocalSearch">
+          <Directory Id="WorkerFolder" Name="Worker" />
+          <Component Id="OlsRegistration" Guid="D5FBBB13-5925-46D0-B5B6-EFDC23D22863" Bitness="always64">
+            <RegistryKey Root="HKCU" Key="Software\Microsoft\Office\Outlook\Addins\OLS.AddIn">
+              <RegistryValue Name="Manifest" Value="[OlsManifestUri]" Type="string" KeyPath="yes" />
+              <RegistryValue Name="LoadBehavior" Value="3" Type="integer" />
+              <RegistryValue Name="FriendlyName" Value="OLS 本機搜尋" Type="string" />
+              <RegistryValue Name="Description" Value="Outlook Local Search" Type="string" />
+            </RegistryKey>
+            <RegistryValue Root="HKCU" Key="Software\OutlookLocalSearch\Setup"
+                           Name="InstallerFamily" Value="{49CD2721-716E-4BBB-99C2-F473EF73D3ED}" Type="string" />
+            <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+            <RemoveFolder Id="RemoveWorkerFolder" Directory="WorkerFolder" On="uninstall" />
+            <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Main" Title="Outlook Local Search">
+      <ComponentRef Id="OlsRegistration" />
+      <ComponentGroupRef Id="OlsPayload" />
+    </Feature>
+    <Binary Id="OlsActions" SourceFile="$(var.Stage)\OlsActions.dll" />
+    <CustomAction Id="PrepareOlsRegistration" BinaryRef="OlsActions" DllEntry="PrepareOlsRegistration" Return="check" />
+    <CustomAction Id="VerifyOlsInstallation" BinaryRef="OlsActions" DllEntry="VerifyOlsInstallation"
+                  Execute="deferred" Impersonate="yes" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="PrepareOlsRegistration" After="InstallValidate" />
+      <Custom Action="VerifyOlsInstallation" After="WriteRegistryValues" Condition="NOT (REMOVE = &quot;ALL&quot;)" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

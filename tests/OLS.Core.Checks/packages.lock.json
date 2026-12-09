@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "dependencies": {
+    ".NETFramework,Version=v4.8": {
+      "ols.core": {
+        "type": "Project"
+      }
+    },
+    ".NETFramework,Version=v4.8/win-x86": {},
+    "net10.0": {
+      "ols.core": {
+        "type": "Project"
+      }
+    },
+    "net10.0/win-x86": {}
+  }
+}

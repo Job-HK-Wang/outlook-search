@@ -1,0 +1,71 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal">
+  <?ifndef ExternalPrerequisites ?>
+  <?define ExternalPrerequisites = no ?>
+  <?endif ?>
+  <?if $(var.ExternalPrerequisites) = yes ?>
+  <?include $(var.Stage)\PrerequisitePins.wxi ?>
+  <?define BundleDisplayName = "OLS 本機搜尋" ?>
+  <?else ?>
+  <?define BundleDisplayName = "OLS 本機搜尋 (Pilot)" ?>
+  <?endif ?>
+  <Bundle Name="$(var.BundleDisplayName)" Version="$(var.Version)" Manufacturer="OLS Project"
+          UpgradeCode="7090141E-5B18-479A-85AE-42EA77FD8B43" Compressed="yes"
+          IconSourceFile="$(var.Icon)">
+    <Variable Name="AUTOINSTALL" Type="numeric" Value="0" bal:Overridable="yes" Persisted="yes" />
+    <Variable Name="LAUNCHOUTLOOK" Type="numeric" Value="1" bal:Overridable="yes" Persisted="yes" />
+    <Variable Name="OlsNetFxPresent" Type="numeric" Value="0" />
+    <Variable Name="OlsVstoPresent" Type="numeric" Value="0" />
+    <Variable Name="OlsRuntimePresent" Type="numeric" Value="0" />
+    <BootstrapperApplication SourceFile="$(var.Stage)\OlsBootstrapper.exe" />
+    <Chain>
+      <?if $(var.ExternalPrerequisites) = yes ?>
+      <ExePackage Id="Framework48" DetectCondition="OlsNetFxPresent"
+                  InstallCondition="NOT OlsNetFxPresent" InstallArguments="/q /norestart" Permanent="yes" PerMachine="yes">
+        <ExePackagePayload Name="$(var.Framework48Name)" DownloadUrl="$(var.Framework48Url)"
+                           Compressed="no" Hash="$(var.Framework48Hash)" Size="$(var.Framework48Size)"
+                           Version="4.8.0.0" />
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="VstoRuntime" DetectCondition="OlsVstoPresent"
+                  InstallCondition="NOT OlsVstoPresent" InstallArguments="/q /norestart" Permanent="yes" PerMachine="yes">
+        <ExePackagePayload Name="$(var.VstoRuntimeName)" DownloadUrl="$(var.VstoRuntimeUrl)"
+                           Compressed="no" Hash="$(var.VstoRuntimeHash)" Size="$(var.VstoRuntimeSize)"
+                           Version="10.0.60912.0" />
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="NetRuntime10" DetectCondition="OlsRuntimePresent"
+                  InstallCondition="NOT OlsRuntimePresent" InstallArguments="/install /quiet /norestart" Permanent="yes" PerMachine="yes">
+        <ExePackagePayload Name="$(var.NetRuntime10Name)" DownloadUrl="$(var.NetRuntime10Url)"
+                           Compressed="no" Hash="$(var.NetRuntime10Hash)" Size="$(var.NetRuntime10Size)"
+                           Version="10.0.15.0" />
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <?else ?>
+      <ExePackage Id="Framework48" SourceFile="$(var.Cache)\ndp48-x86-x64-allos-enu.exe"
+                  DetectCondition="OlsNetFxPresent" InstallCondition="NOT OlsNetFxPresent"
+                  InstallArguments="/q /norestart" Permanent="yes" PerMachine="yes" Compressed="yes">
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="VstoRuntime" SourceFile="$(var.Cache)\vstor_redist.exe"
+                  DetectCondition="OlsVstoPresent" InstallCondition="NOT OlsVstoPresent"
+                  InstallArguments="/q /norestart" Permanent="yes" PerMachine="yes" Compressed="yes">
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <ExePackage Id="NetRuntime10" SourceFile="$(var.Cache)\dotnet-runtime-10.0.15-win-x64.exe"
+                  DetectCondition="OlsRuntimePresent" InstallCondition="NOT OlsRuntimePresent"
+                  InstallArguments="/install /quiet /norestart" Permanent="yes" PerMachine="yes" Compressed="yes">
+        <ExitCode Value="3010" Behavior="forceReboot" />
+        <ExitCode Value="1641" Behavior="forceReboot" />
+      </ExePackage>
+      <?endif ?>
+      <MsiPackage Id="OlsMainMsi" SourceFile="$(var.Stage)\OLS-x64.msi"
+                  Compressed="yes" Visible="no" />
+    </Chain>
+  </Bundle>
+</Wix>

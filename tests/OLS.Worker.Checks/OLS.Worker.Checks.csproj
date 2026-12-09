@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework><OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OLS.Protocol/OLS.Protocol.csproj" />
+    <ProjectReference Include="../../src/OLS.Worker/OLS.Worker.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

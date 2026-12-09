@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>8.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OLS.Storage.Checks" />
+    <InternalsVisibleTo Include="OLS.Worker" />
+    <ProjectReference Include="../OLS.Core/OLS.Core.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="[10.0.15]" />
+    <PackageReference Include="SQLitePCLRaw.core" Version="[2.1.13]" />
+    <PackageReference Include="SQLitePCLRaw.provider.dynamic_cdecl" Version="[2.1.13]" />
+  </ItemGroup>
+</Project>

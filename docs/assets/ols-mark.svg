@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Outlook Local Search project mark</title>
+  <rect x="25" y="25" width="462" height="462" rx="108" fill="#12343B"/>
+  <rect x="92" y="149" width="256" height="180" rx="26" fill="#E8FBF4"/>
+  <line x1="106" y1="174" x2="220" y2="252" stroke="#168378" stroke-width="16" stroke-linecap="round"/>
+  <line x1="220" y1="252" x2="333" y2="174" stroke="#168378" stroke-width="16" stroke-linecap="round"/>
+  <line x1="327" y1="322" x2="407" y2="404" stroke="#87E2C5" stroke-width="42" stroke-linecap="round"/>
+  <circle cx="294" cy="287" r="78" fill="#12343B" stroke="#87E2C5" stroke-width="20"/>
+  <line x1="269" y1="287" x2="319" y2="287" stroke="#E8FBF4" stroke-width="12" stroke-linecap="round"/>
+</svg>
