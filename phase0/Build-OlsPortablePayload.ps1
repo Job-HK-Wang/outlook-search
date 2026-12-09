@@ -70,7 +70,12 @@ $licenses = @(
 )
 $notices = foreach ($entry in $licenses) {
     $entry[0]
-    [IO.File]::ReadAllText((Assert-OlsRegularFile $entry[1]).FullName)
+    $textFile = Get-Item -LiteralPath $entry[1] -Force
+    # Build source trees may be hydrated from cloud storage. Reject links and unexpected file types.
+    if ($textFile.PSIsContainer -or $textFile.LinkType -or $textFile.Length -le 0 -or $textFile.Length -gt 128KB) {
+        throw 'license_source_invalid'
+    }
+    [IO.File]::ReadAllText($textFile.FullName)
     ''
 }
 $notices += 'Microsoft VSTO Utilities are provided unmodified under the Microsoft Visual Studio redistribution terms.'
