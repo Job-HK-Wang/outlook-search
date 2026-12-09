@@ -20,6 +20,9 @@ $checkout = Join-Path $native 'sqlcipher-src-v4.20.0'
 if (!(Test-Path -LiteralPath (Join-Path $checkout '.git'))) {
     git init --quiet $checkout
     if ($LASTEXITCODE) { throw 'SQLCipher source initialization failed.' }
+    # Match the isolated Git configuration used by Build-OlsSqlCipher during source verification.
+    git -C $checkout config --local core.autocrlf false
+    if ($LASTEXITCODE) { throw 'Could not configure the pinned SQLCipher checkout.' }
     git -C $checkout fetch --quiet --no-tags --depth 1 https://github.com/sqlcipher/sqlcipher.git $revision
     if ($LASTEXITCODE) { throw 'Pinned SQLCipher fetch failed.' }
     git -C $checkout checkout --quiet --detach FETCH_HEAD
