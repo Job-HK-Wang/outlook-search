@@ -15,6 +15,7 @@ $OlsPayloadInventory = $OlsPayloadContents + 'version-manifest.json'
 $OlsMaxZip = 32MB
 $OlsMaxPayload = 64MB
 $OlsRepository = 'Job-HK-Wang/outlook-search'
+$OlsAddInProof = @{}
 
 function Get-OlsSha256([string]$Path) {
     (Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -155,22 +156,29 @@ function Assert-OlsPackageInventory([string]$Directory) {
         }
     }
     $assemblyFile = Join-Path $Directory 'OLS.AddIn.dll'
-    $bytes = [IO.File]::ReadAllBytes($assemblyFile)
-    $assembly = if ($PSVersionTable.PSEdition -eq 'Desktop') {
-        [Reflection.Assembly]::ReflectionOnlyLoad($bytes)
-    } else {
-        # Build hosts use PowerShell 7 after checking the sealed inventory; the installer requires Desktop.
-        [Reflection.Assembly]::Load($bytes)
+    $assemblySha = Get-OlsSha256 $assemblyFile
+    if (!$OlsAddInProof.ContainsKey($assemblySha)) {
+        # Reflection-only loading on .NET Framework can load a given assembly identity once.
+        # Cache the immutable proof by its file hash while rechecking the Worker files every time.
+        $bytes = [IO.File]::ReadAllBytes($assemblyFile)
+        $assembly = try {
+            if ($PSVersionTable.PSEdition -eq 'Desktop') { [Reflection.Assembly]::ReflectionOnlyLoad($bytes) }
+            else { [Reflection.Assembly]::Load($bytes) }
+        } catch { throw 'payload_assembly_invalid' }
+        if ($assembly.GetName().Name -cne 'OLS.AddIn') { throw 'payload_mvid_mismatch' }
+        $resource = $assembly.GetManifestResourceStream('OLS.Worker.Hashes')
+        if (!$resource -or $resource.Length -gt 4096) { throw 'worker_pin_mismatch' }
+        $reader = [IO.StreamReader]::new($resource)
+        try {
+            $OlsAddInProof[$assemblySha] = @{
+                Mvid=$assembly.ManifestModule.ModuleVersionId.ToString('N')
+                Pins=@($reader.ReadToEnd().TrimEnd() -split '\r?\n')
+            }
+        } finally { $reader.Dispose() }
     }
-    if ($assembly.GetName().Name -cne 'OLS.AddIn' -or
-        $assembly.ManifestModule.ModuleVersionId.ToString('N') -cne $manifest.PackageMvid) {
-        throw 'payload_mvid_mismatch'
-    }
-    $resource = $assembly.GetManifestResourceStream('OLS.Worker.Hashes')
-    if (!$resource -or $resource.Length -gt 4096) { throw 'worker_pin_mismatch' }
-    $reader = [IO.StreamReader]::new($resource)
-    try { $pins = $reader.ReadToEnd().TrimEnd() -split '\r?\n' }
-    finally { $reader.Dispose() }
+    $proof = $OlsAddInProof[$assemblySha]
+    if ($proof.Mvid -cne $manifest.PackageMvid) { throw 'payload_mvid_mismatch' }
+    $pins = $proof.Pins
     $expected = @($OlsWorkerNames | ForEach-Object {
         $hash = (Get-OlsSha256 (Join-Path $Directory "Worker/$_"))
         "$hash $_"

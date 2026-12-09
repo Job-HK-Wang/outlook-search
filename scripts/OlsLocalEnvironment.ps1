@@ -154,12 +154,17 @@ function Open-OlsIdleFile([string]$Path) {
     catch { throw 'index_in_use' }
 }
 
-function Assert-OlsIdle($Paths,[switch]$CleanWal) {
+function Test-OlsOfficeRunning {
     foreach ($name in 'OUTLOOK','OLS.Worker') {
         $instances = [Diagnostics.Process]::GetProcessesByName($name)
-        try { if ($instances.Length) { throw 'outlook_or_worker_running' } }
+        try { if ($instances.Length) { return $true } }
         finally { foreach ($instance in $instances) { $instance.Dispose() } }
     }
+    return $false
+}
+
+function Assert-OlsIdle($Paths,[switch]$CleanWal) {
+    if (Test-OlsOfficeRunning) { throw 'outlook_or_worker_running' }
     $root = Join-Path $Paths.Data 'Profiles'
     Assert-OlsPlainPath $root
     if (!(Test-Path -LiteralPath $root)) { return }

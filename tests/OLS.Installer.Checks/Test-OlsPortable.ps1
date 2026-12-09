@@ -16,6 +16,10 @@ $zip = (Resolve-Path -LiteralPath $ZipPath).Path
 $out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ResultsDirectory)
 if (Test-Path -LiteralPath $out) { throw 'test_output_exists' }
 [void][IO.Directory]::CreateDirectory($out)
+# Model the real per-user program directory on a regular local volume even when the repository is synced.
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('ols-portable-check-' + [guid]::NewGuid().ToString('N'))
+Assert-OlsPlainPath $fixture
+[void][IO.Directory]::CreateDirectory($fixture)
 $cases = [Collections.Generic.List[string]]::new()
 function Confirm-Check([string]$Name,[bool]$Passed) {
     if (!$Passed) { throw "test_failed_$Name" }
@@ -24,7 +28,10 @@ function Confirm-Check([string]$Name,[bool]$Passed) {
 function Expect-Failure([string]$Name,[string]$Reason,[scriptblock]$Work) {
     try { $null = & $Work }
     catch {
-        Confirm-Check $Name ($_.Exception.Message -ceq $Reason)
+        if ($_.Exception.Message -cne $Reason) {
+            throw [InvalidOperationException]::new("test_failed_$Name", $_.Exception)
+        }
+        Confirm-Check $Name $true
         return
     }
     throw "test_missing_failure_$Name"
@@ -117,7 +124,7 @@ Confirm-Check github_too_many_requests ((Get-OlsReleaseFailure 429 $null '') -ce
 Expect-Failure unsafe_download_host github_asset_invalid { Save-OlsGithubAsset 'https://example.invalid/resource' 'unused' 1 }
 
 # Test the real transaction with real file moves and a private registry model.
-$paths = [pscustomobject]@{State=(Join-Path $out 'state');Install=(Join-Path $out 'install');Data=(Join-Path $out 'data')}
+$paths = [pscustomobject]@{State=(Join-Path $fixture 'state');Install=(Join-Path $fixture 'install');Data=(Join-Path $fixture 'data')}
 [void][IO.Directory]::CreateDirectory($paths.State)
 $dirs = Get-OlsTransactionPaths $paths $owner.Id
 $script:registered = $null
@@ -166,6 +173,15 @@ Confirm-Check repair_preserves_program_and_registration ($null -ne $script:regis
 $recovery = Join-Path $paths.Data 'active-view-filters.json'
 [IO.File]::WriteAllText($recovery,'invalid')
 Confirm-Check pending_view_blocks_deletion (!(Test-OlsViewRecovery $recovery))
+Add-Type -AssemblyName System.Security
+foreach ($fixtureContent in '[]','[{}]') {
+    $protected = [Security.Cryptography.ProtectedData]::Protect(
+        [Text.Encoding]::UTF8.GetBytes($fixtureContent),$null,'CurrentUser')
+    $json = @{Version=1;Ciphertext=[Convert]::ToBase64String($protected)} | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($recovery,$json)
+    if ($fixtureContent -eq '[]') { Confirm-Check encrypted_empty_journal_is_clear (Test-OlsViewRecovery $recovery) }
+    else { Confirm-Check encrypted_pending_journal_blocks (!(Test-OlsViewRecovery $recovery)) }
+}
 [IO.File]::Delete($recovery)
 Confirm-Check missing_view_journal_is_clear (Test-OlsViewRecovery $recovery)
 $script:rejectReadback = $false
@@ -177,11 +193,31 @@ $sentinel = Join-Path $paths.Data 'foreign.txt'
 [IO.File]::WriteAllText($sentinel,'keep')
 Expect-Failure purge_foreign_file unknown_data_file { Get-OlsOwnedDataInventory $paths.Data }
 Confirm-Check purge_foreign_file_preserved ([IO.File]::Exists($sentinel))
+function Test-OlsOfficeRunning { return $true }
+Expect-Failure outlook_open outlook_or_worker_running { Assert-OlsIdle $paths }
+function Test-OlsOfficeRunning { return $false }
+$profileRoot = Join-Path $paths.Data ('Profiles\' + ('3' * 32))
+[void][IO.Directory]::CreateDirectory($profileRoot)
+$lockFile = Join-Path $profileRoot 'writer-session.lock'
+$lease = [IO.File]::Open($lockFile,[IO.FileMode]::CreateNew,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+try { Expect-Failure live_writer_lock index_in_use { Assert-OlsIdle $paths } }
+finally { $lease.Dispose(); [IO.File]::Delete($lockFile) }
+$wal = Join-Path $profileRoot 'index.db-wal'
+[IO.File]::WriteAllBytes($wal,[byte[]]@(1,2,3))
+Expect-Failure preserve_nonzero_wal index_wal_not_empty { Assert-OlsIdle $paths -CleanWal }
+[IO.File]::Delete($wal)
+[IO.Directory]::Delete($profileRoot)
+[IO.Directory]::Delete((Split-Path $profileRoot))
 function Get-OlsRegValue { if ($args[2] -eq 'InstallerFamily') { 'synthetic-msi-family' } }
 function Test-OlsKey { return $false }
 Expect-Failure msi_conflict msi_managed { Assert-OlsNoMsi }
 function Get-OlsRegValue { if ($args[2] -eq 'OLS.AddIn') { '0' } }
 Expect-Failure outlook_policy_block office_policy_blocked { Assert-OlsPolicy }
+[IO.File]::Delete($sentinel)
+[IO.File]::Delete((Join-Path $paths.Data 'label-policy.json'))
+[IO.Directory]::Delete($paths.Data)
+[IO.Directory]::Delete($paths.State)
+[IO.Directory]::Delete($fixture)
 
 [ordered]@{
     Passed=$true; ZipSha256=$ExpectedSha256; Mvid=$manifest.PackageMvid; SourceCommit=$manifest.SourceCommit
