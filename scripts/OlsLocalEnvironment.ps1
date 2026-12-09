@@ -57,11 +57,16 @@ function Get-OlsHostRegValue([string]$Sid,[string]$Key,[string]$Name,[switch]$Dw
     # Use the local Windows registry provider to detect a projected application hive.
     $method = if ($Dword) { 'GetDWORDValue' } else { 'GetStringValue' }
     try {
-        $response = Invoke-CimMethod -Namespace root/default -ClassName StdRegProv -MethodName $method -Arguments @{
-            hDefKey=[uint32]2147483651; sSubKeyName="$Sid\$Key"; sValueName=$Name
-        } -OperationTimeoutSec 5 -ErrorAction Stop
+        $provider = @{ Namespace='root/default';ClassName='StdRegProv';OperationTimeoutSec=5;ErrorAction='Stop' }
+        $keyArgs = @{hDefKey=[uint32]2147483651;sSubKeyName="$Sid\$Key"}
+        $response = Invoke-CimMethod @provider -MethodName $method -Arguments ($keyArgs + @{sValueName=$Name})
+        if ($response.ReturnValue -eq 2) { return }
+        if ($response.ReturnValue -eq 1) {
+            # Some provider versions return 1 for a missing value under an existing key.
+            $names = Invoke-CimMethod @provider -MethodName EnumValues -Arguments $keyArgs
+            if ($names.ReturnValue -eq 2 -or ($names.ReturnValue -eq 0 -and $Name -notin @($names.sNames))) { return }
+        }
     } catch { throw 'native_registry_unavailable' }
-    if ($response.ReturnValue -eq 2) { return }
     if ($response.ReturnValue -ne 0) { throw 'native_registry_unavailable' }
     if ($Dword) { return $response.uValue }
     return $response.sValue
