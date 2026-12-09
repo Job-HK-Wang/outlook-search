@@ -13,6 +13,7 @@ OLS 是個人開發的 Windows 本機郵件搜尋增益集，適用於 **Windows
 ## 文件
 
 - [建置環境與合成測試](docs/BUILD.md)
+- [使用 PowerShell 或 Agent 安裝可攜版](docs/AGENT-INSTALL.md)
 - [安裝、升級、修復與移除](docs/PILOT.md)
 - [已知限制與問題回報](docs/REPORTING.md)
 - [第三方元件與待補授權文件](THIRD_PARTY_NOTICES.md)

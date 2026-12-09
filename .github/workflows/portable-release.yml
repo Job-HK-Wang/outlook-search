@@ -1,0 +1,45 @@
+name: Portable Windows payload
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2022
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Set repository-local SDK path
+        run: |
+          "DOTNET_INSTALL_DIR=$PWD\.build\sdk-10.0.404" >> $env:GITHUB_ENV
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          global-json-file: global.json
+      - name: Build pinned dependencies, Worker and AddIn
+        run: ./phase0/Invoke-OlsUnsignedCi.ps1
+      - name: Package and test the exact portable ZIP in Windows PowerShell 5.1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $probe = Get-ChildItem .build/local-probe -Directory | Sort-Object Name -Descending | Select-Object -First 1
+          $package = ./phase0/Build-OlsPortablePayload.ps1 -StageDirectory $probe.FullName -OutputDirectory .build/portable -SourceCommit $env:GITHUB_SHA
+          $ps51 = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+          & $ps51 -NoProfile -NonInteractive -File tests/OLS.Installer.Checks/Test-OlsPortable.ps1 -ZipPath $package.Path -ExpectedSha256 $package.Sha256 -ResultsDirectory .build/portable-tests
+          if ($LASTEXITCODE) { throw 'Portable payload checks failed.' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ols-portable-1.0.3-Windows-x64
+          path: |
+            .build/portable/*.zip
+            .build/portable/*.zip.sha256
+            .build/portable-tests/portable-checks.json
+            .build/unsigned-ci.json
+          if-no-files-found: error
