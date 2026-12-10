@@ -1,6 +1,12 @@
 # Outlook Local Search（OLS）
 
-OLS 是個人開發的 Windows 本機郵件搜尋增益集，適用於 **Windows x64 與傳統 Outlook x64**。這是 **1.0.3 Pilot 的公開原始碼候選**。OLS 自有程式碼採 MIT 授權，目前尚無公開預編譯安裝下載。
+OLS 是個人開發的 Windows 本機郵件搜尋增益集，適用於 **Windows x64 與傳統 Outlook x64**。這是 **1.0.3 Pilot 的公開原始碼候選**。OLS 自有程式碼採 MIT 授權，可從 GitHub Actions 取得已驗收的可攜試用版。
+
+## 操作示範
+
+[![OLS 操作預覽，搜尋、勾附件和選取原信](docs/assets/ols-feature-preview.gif)](docs/USAGE.md)
+
+[看 1 分 55 秒操作影片與圖文說明](docs/USAGE.md) · [首次安裝可攜版](docs/AGENT-INSTALL.md)
 
 ## 使用方式
 
